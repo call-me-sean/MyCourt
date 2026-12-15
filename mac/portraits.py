@@ -2,11 +2,54 @@
 
 import argparse
 import json
-import os
+import subprocess
 import tempfile
 from pathlib import Path
 
+import cv2
+import numpy as np
+
 import court
+
+
+def sample_frames(p, clips, frame_numbers, directory):
+    frames = []
+    for clip in clips:
+        capture = cv2.VideoCapture(str(p / "缓存" / f"{clip}.mp4"))
+        try:
+            for number in frame_numbers:
+                capture.set(cv2.CAP_PROP_POS_FRAMES, number)
+                ok, frame = capture.read()
+                if not ok:
+                    continue
+                path = directory / f"{len(frames)}.jpg"
+                if not cv2.imwrite(str(path), frame):
+                    raise OSError("写入人物候选帧失败")
+                frames.append((clip, number, path))
+        finally:
+            capture.release()
+    return frames
+
+
+def candidate_crops(detections):
+    boxes, scores = [], []
+    for x, y, right, bottom, score in detections:
+        x, right = x * 1920, right * 1920
+        y, bottom = y * 1080, bottom * 1080
+        width, height = right - x, bottom - y
+        if bottom < 535 or height < 175 or height < width * 1.55 or x < 3 or right > 1917:
+            continue
+        boxes.append((x, y, width, height))
+        scores.append(score)
+
+    # Drop duplicate boxes from overlapping detection regions.
+    keep = cv2.dnn.NMSBoxes(boxes, scores, score_threshold=0, nms_threshold=0.45)
+    for x, y, width, height in sorted(boxes[i] for i in keep):
+        crop_height = 2 * round(height * 0.55)
+        crop_width = 2 * round(crop_height * 0.35)
+        left = max(0, min(1920 - crop_width, round(x + (width - crop_width) / 2)))
+        top = max(0, min(1080 - crop_height, round(y + (height - crop_height) / 2)))
+        yield left, top, crop_width, crop_height
 
 
 def sample(p, out, ids):
@@ -18,17 +61,9 @@ def sample(p, out, ids):
     if not groups:
         print("没有已确认的穿搭组，跳过缩略图")
         return
-    os.environ.update(YOLO_OFFLINE="true", YOLO_CONFIG_DIR=str(out), MPLCONFIGDIR=str(out))
-    import cv2
-    import numpy as np
-    import torch
-    from ultralytics import YOLO
-
-    torch.set_num_threads(4)
-    weights = Path(__file__).resolve().parent.parent / "models/yolov8n.pt"
-    if not weights.is_file():
-        raise FileNotFoundError("缺少人物模型，请先在项目根目录执行 bash setup.sh")
-    model = YOLO(str(weights), task="detect")
+    detector = court.BASE.parent / "MyCourt｜球场集锦剪辑.app/Contents/Helpers/PortraitDetector"
+    if not detector.is_file():
+        raise FileNotFoundError("缺少 macOS 人体检测组件，请先执行 bash mac/build.sh")
     data = {"task": p.name, "candidates": []}
     tiles = []
 
@@ -42,7 +77,6 @@ def sample(p, out, ids):
         file = out / f"players-{n:04}.jpg"
         if not cv2.imwrite(str(file), sheet, [cv2.IMWRITE_JPEG_QUALITY, 93]):
             raise OSError(file)
-        court.put(out / "candidates.json", data)
         print(file, flush=True)
         tiles.clear()
 
@@ -51,45 +85,40 @@ def sample(p, out, ids):
             k for g in sorted(groups) for k in [groups[g][0], groups[g][len(groups[g]) // 2]]
         )
     )
-    for k in choices:
-        cap = cv2.VideoCapture(str(p / "缓存" / f"{k}.mp4"))
-        try:
-            for i in [28, 76, 111, 150, 188] if ids else [58, 160]:
-                cap.set(cv2.CAP_PROP_POS_FRAMES, i)
-                ok, frame = cap.read()
-                if not ok:
-                    continue
-                boxes = (
-                    model.predict(
-                        frame, classes=[0], imgsz=960, device="cpu", verbose=False, conf=0.40
-                    )[0]
-                    .boxes.xyxy.cpu()
-                    .numpy()
+    frame_numbers = (28, 76, 111, 150, 188) if ids else (58, 160)
+    with tempfile.TemporaryDirectory(dir=out) as directory:
+        frames = sample_frames(p, choices, frame_numbers, Path(directory))
+        if not frames:
+            print("没有读取到高清片段，请检查缓存")
+            return
+        result = subprocess.run(
+            [str(detector)],
+            input=json.dumps([str(path) for _, _, path in frames]),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode:
+            raise OSError(result.stderr.strip() or "macOS 人体检测失败")
+        for (clip, number, path), detections in zip(frames, json.loads(result.stdout), strict=True):
+            frame = cv2.imread(str(path))
+            for left, top, width, height in candidate_crops(detections):
+                data["candidates"].append([clip, number, left, top, width, height])
+                index = len(data["candidates"])
+                tile = cv2.resize(
+                    frame[top : top + height, left : left + width],
+                    (98, 140),
+                    interpolation=cv2.INTER_AREA,
                 )
-                for x, y, u, v in sorted(boxes, key=lambda box: box[0]):
-                    if v < 535 or v - y < 175 or v - y < (u - x) * 1.55 or x < 3 or u > 1917:
-                        continue
-                    h = 2 * round((v - y) * 0.55)
-                    w = 2 * round(h * 0.35)
-                    left = max(0, min(1920 - w, round((x + u - w) / 2)))
-                    top = max(0, min(1080 - h, round((y + v - h) / 2)))
-                    data["candidates"].append([k, i, left, top, w, h])
-                    n = len(data["candidates"])
-                    tile = cv2.resize(
-                        frame[top : top + h, left : left + w],
-                        (98, 140),
-                        interpolation=cv2.INTER_AREA,
-                    )
-                    tile = cv2.copyMakeBorder(tile, 0, 17, 0, 2, cv2.BORDER_CONSTANT)
-                    cv2.putText(
-                        tile, f"{n}  /{k}", (3, 153), 0, 0.41, (160, 255, 240), 1, cv2.LINE_AA
-                    )
-                    tiles.append(tile)
-                    if len(tiles) == 100:
-                        flush()
-        finally:
-            cap.release()
+                tile = cv2.copyMakeBorder(tile, 0, 17, 0, 2, cv2.BORDER_CONSTANT)
+                cv2.putText(
+                    tile, f"{index}  /{clip}", (3, 153), 0, 0.41, (160, 255, 240), 1, cv2.LINE_AA
+                )
+                tiles.append(tile)
+                if len(tiles) == 100:
+                    flush()
     flush()
+    court.put(out / "candidates.json", data)
     if not data["candidates"]:
         print("没有可用人物候选，请尝试其他片段")
 
@@ -97,7 +126,6 @@ def sample(p, out, ids):
 def render(p, d, manifest):
     """Re-extract reviewed crops from the same clips after a cache restore."""
     import re
-    import subprocess
 
     if manifest.get("task") != p.name or (p / "封面").is_symlink() or (p / "缓存").is_symlink():
         raise ValueError("人物缩略图与任务不符")

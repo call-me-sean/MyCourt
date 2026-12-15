@@ -8,7 +8,7 @@ trap 'rm -rf "$stage"' EXIT
 bundle="$stage/$name"
 app="$bundle/Contents"
 res="$app/Resources"
-mkdir -p "$app/MacOS" "$res"
+mkdir -p "$app/MacOS" "$app/Helpers" "$res"
 cat > "$app/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -30,8 +30,11 @@ PLIST
 cp mac/{home.html,select.html,Court.icns} "$res/"
 swiftc -swift-version 5 -target "$(uname -m)-apple-macos14.0" \
   -module-cache-path "$stage/modules" mac/main.swift -o "$app/MacOS/Court"
+swiftc -swift-version 5 -target "$(uname -m)-apple-macos14.0" -parse-as-library \
+  -module-cache-path "$stage/modules" mac/PortraitDetector.swift -o "$app/Helpers/PortraitDetector"
+codesign --force --sign - "$app/Helpers/PortraitDetector"
 codesign --force --sign - "$bundle"
-codesign --verify --strict "$bundle"
+codesign --verify --deep --strict "$bundle"
 if [[ -e "$name" ]]; then
   if [[ -L "$name" || "$(plutil -extract CFBundleIdentifier raw "$name/Contents/Info.plist")" != local.xiaomu.courtcuts ]]; then
     echo "同名文件无法确认为 MyCourt，已停止替换。" >&2

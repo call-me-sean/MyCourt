@@ -39,7 +39,7 @@ brew install uv ffmpeg
 bash setup.sh
 ```
 
-首次安装需要联网。脚本用 uv 配置 Python 3.11 和 [Python 依赖](requirements.txt)，从 Ultralytics 的 GitHub 发布页下载 YOLOv8n 并验证 SHA-256，然后编译并本地签名。已安装的同名 App 通过标识检查后才会替换，请先退出正在运行的 MyCourt。
+首次安装需要联网。脚本用 uv 配置 Python 3.11 和 [Python 依赖](requirements.txt)，然后编译并本地签名。人物缩略图使用 macOS 自带的 Apple Vision 生成候选。已安装的同名 App 通过标识检查后才会替换，请先退出正在运行的 MyCourt。
 
 生成的 `MyCourt｜球场集锦剪辑.app` 应留在项目根目录，运行时会读取相邻的 `mac/` 和 `.venv/`。可将它拖到程序坞。应用和模型无需提交到 Git。
 
@@ -59,7 +59,7 @@ bash setup.sh
 | 本机扫描 | 按机位跟踪篮筐，结合球和网的变化找出候选，列出长空档与需要复查的边界 |
 | 视觉复核 | 模型逐球核对出手和穿网过程，排除练投、误检及重复回合，补录漏球 |
 | 穿搭分组 | 结合衣裤、背号和鞋判断最后出手人。进球明确但归属不清的片段进入「待确认」 |
-| 发布与截图 | 校验通过后只为保留项生成高清片段。本地模型提供人物候选，视觉模型按穿搭核对并选图 |
+| 发布与截图 | 校验通过后只为保留项生成高清片段。Apple Vision 在本机定位人物，视觉模型按穿搭核对并选图 |
 
 这里的「发布」指写入本机 MyCourt 资料库。**使用在线视觉模型时，模型会接收它打开的画面**。如需全离线处理，请使用能在本机看图和运行脚本的模型。脚本没有单独配置云端视觉 API。清晰度、遮挡、快速补篮和频繁移动的镜头都可能影响判断，导出前建议回看待确认球和可疑时段。
 
@@ -100,6 +100,7 @@ bash setup.sh
 mac/
   vision.py · vision_scan.py · review.py   任务入口、扫描、证据图和复核校验
   court.py · editlog.py · portraits.py    资料库、剪片、导出、日志和人物截图
+  PortraitDetector.swift                 使用 Apple Vision 定位人物
   main.swift · home.html · select.html    原生窗口、首页和选球页
   build.sh · Court.icns · MyCourt.svg     本机构建和图标
 tests/test_mycourt.py                     合成录像与独立资料库测试
@@ -119,6 +120,6 @@ bash mac/build.sh
 
 ### 发布到 GitHub
 
-[.gitignore](.gitignore) 只放行项目源码、图标、文档、测试和上面两张界面截图。截图中可见真实球局画面和人物缩略图。原片、任务、剪辑日志、单独的人物图片、导出记录、本地资料、模型权重、虚拟环境和编译生成的 App 都留在本机。新添源码目录时需同步更新放行规则。
+[.gitignore](.gitignore) 只放行项目源码、图标、文档、测试和上面两张界面截图。截图中可见真实球局画面和人物缩略图。原片、任务、剪辑日志、单独的人物图片、导出记录、本地资料、虚拟环境和编译生成的 App 都留在本机。新添源码目录时需同步更新放行规则。
 
 发布前用 `git diff --cached --name-only` 或 `git ls-files` 核对清单。分享源码时请从 Git 导出，避免直接压缩整个工作目录。源码包需保留隐藏目录 `.agents/`。
