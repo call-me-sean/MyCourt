@@ -1,0 +1,163 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>MyCourt｜球场集锦剪辑</title>
+<style>
+*{box-sizing:border-box}html{background:#111516;color:#f5f6ed;font:15px -apple-system,BlinkMacSystemFont,sans-serif;color-scheme:dark}body{width:92%;max-width:1280px;margin:28px auto;font-variant-numeric:tabular-nums}
+button,select{font:inherit;color:inherit;background:#2c3536;border:0;padding:10px 15px;border-radius:10px;cursor:pointer}
+button:hover,select:hover{background-color:#414d4d}button:active{transform:scale(.98)}button:disabled{opacity:.45;cursor:default}
+button.main{background:#cbfa81;color:#17240e;font-weight:600}button.main:hover{background:#e2ffb5}
+header,section,.row,nav,.stats{display:flex;align-items:center;gap:10px}header{justify-content:space-between}
+h1{font-size:34px;letter-spacing:-1px;margin:0}h2{font-size:23px;margin:10px 0 6px}small,.muted{font-size:14px;color:#a5b2b1}b{font-size:14px;color:#cbfa81}
+.stats{margin:18px 0 24px;gap:26px;color:#abb8b6}strong{font-size:19px;color:#f5f6ed;margin-right:6px}
+nav{border-bottom:1px solid #384141;padding:0 0 12px;margin-bottom:18px;justify-content:space-between}input{width:240px;font:inherit;padding:8px 12px;color:inherit;border:1px solid #394144;border-radius:10px;background:#1e2425}
+section{background:#1d2425;border-radius:16px;gap:22px;margin:0 0 14px;padding:12px;align-items:stretch}
+.cover{position:relative;background:#151a1c;border-radius:11px;overflow:hidden;flex:0 0 clamp(264px,26%,302px)}
+.cover::before{content:'';display:block;padding-top:56.25%}
+.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cover img.overview{width:300%;height:400%;object-fit:fill;transform:translate(-33.333%,-25%)}
+.cover .empty{position:absolute;inset:0;display:grid;place-items:center;color:#94b39a;letter-spacing:2px}
+.info{flex:1;min-width:0;padding:6px 8px 6px 0}.date{font-size:13px;color:#b8c3c1}
+.badge{color:#cbfa81;font-size:13px}.badge:before{content:'●';margin-right:6px}
+.row{flex-wrap:wrap}
+.cover-tags{position:absolute;z-index:1;inset:auto 9px 9px;display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.cover-tags span{background:rgba(8,13,14,.82);color:#fff;padding:4px 7px;border-radius:6px;font:500 12px/16px -apple-system,BlinkMacSystemFont,sans-serif;white-space:nowrap}
+section .info{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:4px 6px 4px 0}
+.task-meta{gap:4px 18px;color:#aab8b5;font-size:13px;line-height:18px}
+.task-meta span{white-space:nowrap}
+.task-meta .badge{display:inline-flex;align-items:center;font-weight:600}
+.task-meta .badge:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+section h2{margin:7px 0 8px;font-size:24px;line-height:1.25}
+.counts{gap:7px;margin-bottom:14px}
+.counts span{background:#2a3435;color:#dbe4e1;border-radius:7px;padding:4px 10px;font-size:13px;line-height:18px;white-space:nowrap}
+.counts .pending{background:#3c3428;color:#ffcf8a}
+.badge.wait{color:#ffd393}
+section .actions{gap:10px}
+section .actions :is(button,select){height:38px;padding:0 16px;font:500 14px/38px -apple-system,BlinkMacSystemFont,sans-serif;white-space:nowrap}
+section .actions .main{font-weight:600}
+section select{-webkit-appearance:none;appearance:none;width:112px;padding-right:32px!important;
+ background-image:linear-gradient(45deg,transparent 48%,currentColor 49% 64%,transparent 65%),linear-gradient(135deg,transparent 36%,currentColor 37% 52%,transparent 53%);
+ background-position:right 19px center,right 14px center;background-size:6px 7px;background-repeat:no-repeat}
+section select:hover{background-color:#414d4d}
+button:focus-visible,select:focus-visible{outline:2px solid #cbfa81;outline-offset:3px}
+.space{flex:1}#empty{padding:58px 0;text-align:center;color:#a5b2b1}
+.tabs{display:flex;gap:7px;align-items:center}.tabs button{background:transparent;color:#a5b2b1;padding:8px 12px}
+.tabs [aria-pressed=true]{background:#314036;color:#cbfa81;font-weight:600}
+.entry{display:flex;align-items:center;gap:18px;border-bottom:1px solid #303a39;padding:18px 8px}
+.entry .info{padding:0}.entry h2{font-size:18px;margin:5px 0}.entry .actions{justify-content:flex-end}
+.danger{background:transparent;color:#f4aaa0;font-size:14px;padding:9px}.danger:hover{background:#482e2c}
+.entry .badge{min-width:96px}.link{background:transparent;font-size:14px;color:#cbfa81}
+@media(max-width:995px){body{width:96%}section{gap:16px}button,select{font-size:14px;padding:9px}.task-meta{column-gap:12px}}
+@media(max-width:760px){section{flex-direction:column}.cover{flex-basis:auto}}
+</style>
+<header><h1>我的球局</h1><button onclick="go('root')">任务文件夹</button></header>
+<p class="muted">用 Codex 的 court-highlights 处理录像，完成后点「刷新」查看进球。</p>
+<div id="stats" class="stats"></div>
+<nav><div class="tabs"><button id="games" onclick="view(false)">全部任务</button><button id="archive" onclick="view(true)">剪辑日志</button><button onclick="go(showLogs?'refresh-logs':'refresh')" style="font-size:13px">刷新</button></div><input id="query" type="search" placeholder="搜索场次或日期" oninput="list(this.value)"></nav>
+<div id="guide" hidden><div class="row"><b id="logcount"></b><span class="space"></span><button onclick="go('logs-root')">打开日志文件夹</button></div>
+<p class="muted">移除任务后，剪辑点、穿搭分组和勾选记录仍保留在这里。恢复片段需要同一份原片。</p></div>
+<div id="list"></div>
+<script>function go(action,id='',args={}){window.webkit.messageHandlers.court.postMessage({action,id,...args})}
+const data=__DATA__,matches=data.tasks,logs=data.logs
+let showLogs=false
+const el=id=>document.getElementById(id)
+const size=n=>n>1e9?(n/1e9).toFixed(2)+' GB':(n/1e6).toFixed(1)+' MB'
+const pad=n=>String(n).padStart(2,'0')
+function clock(s){
+ if(!Number.isFinite(s)||s<0)return '—'
+ const t=Math.floor(s)
+ return [Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(pad).join(':')
+}
+function started(seconds){
+ if(!seconds)return '—'
+ const d=new Date(seconds*1000)
+ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+[d.getHours(),d.getMinutes(),d.getSeconds()].map(pad).join(':')
+}
+const sum=k=>matches.reduce((n,r)=>n+r[k],0)
+function view(on){
+ showLogs=on
+ el('guide').hidden=!on
+ el('games').setAttribute('aria-pressed',String(!on))
+ el('archive').setAttribute('aria-pressed',String(on))
+ el('logcount').textContent=logs.length+' 份日志　·　'+Math.ceil(logs.reduce((a,b)=>a+b.total,0)/1024)+' KB'
+ list(el('query').value)
+}
+function archives(target,query){
+ for(const m of logs.filter(m=>(m.date+m.title+m.id).toLowerCase().includes(query.trim().toLowerCase()))){
+  const row=document.createElement('div')
+  row.className='entry'
+  row.innerHTML='<div class="info"><div class="date"></div><h2></h2><small></small></div><span class="badge"></span><div class="row actions"></div>'
+  row.querySelector('.date').textContent='开始时间　'+started(m.created)+'　·　'+m.id.slice(0,6)
+  row.querySelector('h2').textContent=m.title
+  row.querySelector('small').textContent=m.count+' 个片段　/　'+m.groups+' 组穿搭　/　'+Math.ceil(m.total/1024)+' KB'
+  row.querySelector('.badge').textContent=m.active?'任务已保留':m.count?'可用原片恢复':'仅复核记录'
+  function button(label,action,style=''){
+   const b=document.createElement('button');b.textContent=label;b.dataset.action=action;b.className=style
+   b.onclick=()=>go(action,m.id);row.querySelector('.actions').append(b)
+  }
+  if(!m.active&&m.count)button('选择原片恢复','restore-log','main')
+  button('查看日志','show-log')
+  button('删除剪辑日志','delete-log','danger')
+  target.append(row)
+ }
+ if(!target.children.length)target.innerHTML='<div id="empty">'+(logs.length?'未找到匹配的日志':'暂无剪辑日志')+'</div>'
+}
+el('stats').innerHTML=[['场球局',matches.length],['个片段',sum('count')],['任务占用',size(sum('total'))],['高清缓存',size(sum('cache'))]].map(([a,n])=>'<span><strong>'+n+'</strong>'+a+'</span>').join('')
+function list(query=''){
+ const target=el('list');target.replaceChildren()
+ if(showLogs)return archives(target,query)
+ for(const m of matches.filter(m=>(m.date+m.title+started(m.created)).toLowerCase().includes(query.trim().toLowerCase()))){
+  const row=document.createElement('section')
+  row.innerHTML=`
+   <div class="cover"><img alt="">
+    <div class="cover-tags"><span class="file"></span><span class="length"></span></div>
+   </div>
+   <div class="info">
+    <div class="row task-meta"><span class="badge"></span><span class="date"></span><span class="elapsed"></span></div>
+    <h2></h2>
+    <div class="row counts"><span class="clips"></span><span class="groups"></span><span class="checks"></span></div>
+    <div class="row actions"></div>
+   </div>`
+  const part=s=>row.querySelector(s)
+  part('h2').textContent=m.title
+  part('.date').textContent='任务时间 '+started(m.created)
+  part('.badge').textContent=m.state
+  part('.badge').classList.toggle('wait',!m.ready)
+  if(m.image)part('img').src='data:image/jpeg;base64,'+m.image
+  part('.clips').textContent=m.count+' 个片段'
+  part('.groups').textContent=m.groups+' 组穿搭'
+  part('.checks').textContent=m.check+' 个待确认'
+  part('.checks').classList.toggle('pending',m.check>0)
+  part('.file').textContent='原片大小 '+(m.sourceSize?size(m.sourceSize):'—')
+  part('.length').textContent='录像时长 '+clock(m.duration)
+  part('.elapsed').textContent='任务耗时 '+(m.estimated?'约 ':'')+clock(m.elapsed)
+  if(m.overview)part('img').className='overview'
+  if(!m.image){
+    part('img').hidden=true
+    const waiting=document.createElement('div')
+    waiting.className='empty';waiting.textContent='暂无封面'
+    part('.cover').append(waiting)
+  }
+  function button(name,act,primary=false){
+   const b=document.createElement('button');b.textContent=name;b.dataset.action=act
+   if(primary)b.className='main'
+   b.onclick=()=>go(act,m.id)
+   part('.actions').append(b)
+   return b
+  }
+  const open=button('查看进球','open',true)
+  open.disabled=!m.canOpen
+  button('查看文件','folder')
+  const more=document.createElement('select')
+  more.setAttribute('aria-label','管理项目')
+  const logOption=m.disabledLog?['重新启用剪辑日志','enable-log']:m.archived?['查看剪辑日志','show-log']:['保存剪辑日志','enable-log']
+  for(const [label,id] of [['管理项目',''],['显示原片','source'],['重新关联原片','relink'],logOption,['查看导出记录','log'],['恢复上次分组','undo'],['清理扫描缓存  '+size(m.tmp),'temp'],['清理高清片段  '+size(m.cache),'clean'],[m.disabledLog?'移除任务（日志已停用）':'移除任务（保留日志）','trash']]){
+   const o=new Option(label,id);o.disabled=!id||({temp:!m.tmp,clean:!m.cache,undo:!m.history,log:!m.log})[id]||false;more.add(o)
+  }
+  more.selectedIndex=0
+  more.onchange=()=>{const id=more.value;more.value='';if(id)go(id,m.id)}
+  part('.actions').append(more)
+  target.append(row)
+ }
+ if(!target.children.length)target.innerHTML='<div id="empty">'+(matches.length?'未找到匹配的球局':'暂无识别结果')+'</div>'
+}
+view(data.showLogs)
+</script></html>

@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src file: data:; media-src file:">
+<title>MyCourt｜球场集锦剪辑</title>
+<style>
+:root{color-scheme:dark;--green:#cbfa81;--bg:#111516;--muted:#a5b1b0;--card:#1d2425;--edge:#333b3c}
+*{box-sizing:border-box}body{background:var(--bg);margin:0;color:#f3f5ef;font:15px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main,.bar{width:min(1450px,94%);margin:auto}main{padding:30px 0 148px}
+h1{letter-spacing:-1px;font-size:32px;margin:8px 0}h1 span{font-weight:400;color:#b8c1c1}
+p,small,.hint{color:var(--muted);line-height:1.65}p{margin:0 0 18px}small{font-size:13px}
+button,select,a{color:inherit;border:0;border-radius:9px;padding:10px 14px;font:inherit;font-weight:500;cursor:pointer;background:#293132}
+button:hover,select:hover{background:#384243}button:disabled{opacity:.42;cursor:default}button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid white;outline-offset:3px}
+button.active,.keep,.on{box-shadow:inset 0 0 0 2px var(--green)}button.active,a,.accent{color:var(--green)}
+.primary,.keep .tick{background:var(--green);color:#18250a;font-weight:650}.primary:hover,.keep .tick:hover{background:#dcffa7}
+.flex,header,nav,article>div,.bar{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+header,.bar,article>div{justify-content:space-between}
+#shirts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+#shirts button{display:flex;text-align:left;align-items:center;gap:12px;padding:3px;background:var(--card);font-size:14px;position:relative}
+#shirts button:hover{background:#2b3434}#shirts img{width:60px;height:78px;object-fit:cover;border-radius:7px}#shirts small{display:block;margin-top:5px}
+nav{position:sticky;top:0;background:var(--bg);z-index:1;padding:18px 0}#desc{margin-left:auto}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(370px,100%),1fr));gap:16px}
+article{min-width:0;max-width:760px;background:var(--card);border-radius:14px;padding:4px}
+article>div{padding:9px 9px 6px;font-size:14px}.tick{padding:8px 12px}em{font-style:normal;color:#ffca7e}
+.thumb{position:relative;display:block;width:100%;padding:0;overflow:hidden;aspect-ratio:1152/492}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .18s}
+.thumb:hover img{transform:scale(1.035)}.thumb:after{content:'▶　00:07';font-size:12px;position:absolute;bottom:10px;left:10px;border-radius:6px;background:#0a0d0ec9;padding:6px 9px;color:white}
+footer{position:fixed;bottom:0;left:0;width:100%;z-index:3;background:#1a2121;border-top:1px solid var(--edge);padding:14px 0}
+#count{font-size:18px}#duration{color:var(--muted)}#exportBtn{padding:13px 23px}#result{font-size:13px}#result a{padding:4px;background:transparent}
+dialog{border:1px solid var(--edge);color:inherit;background:#181f20;width:min(1120px,96vw);border-radius:16px;padding:16px}
+dialog::backdrop{background:#030405e8}video{background:black;width:100%;display:block;max-height:68vh;aspect-ratio:16/9;margin:12px 0;border-radius:8px}
+#where{margin-right:auto}#status{margin-left:auto}.label{font-size:13px;letter-spacing:.08em}
+#message{color:#ffca7e;max-width:350px}.chip{font-size:13px;color:var(--muted);padding:6px 11px;border:1px solid var(--edge);border-radius:30px}
+@media(max-width:1090px){#shirts{grid-template-columns:repeat(3,1fr)}#desc{display:none}}
+@media(max-width:760px){#shirts{grid-template-columns:repeat(2,1fr);gap:6px}#shirts button{font-size:12px;gap:7px}#shirts img{width:45px;height:65px}nav button,.bar button,select{padding:9px;font-size:13px}nav{gap:6px}h1{font-size:25px}.chip,#duration{display:none}main{padding-bottom:185px}#exportBtn{padding:10px}#count{font-size:15px}.bar{gap:8px}}
+.outfit{display:flex;align-items:stretch;background:var(--card);border:2px solid transparent;border-radius:12px;min-width:0}
+.outfit.included{border-color:var(--green);background:#253225}
+#shirts .outfit button{flex:1;min-width:0;background:transparent;gap:9px;border-radius:9px;text-align:left}
+#shirts .outfit button:hover,.outfit label:hover{background:#ffffff0a}
+#shirts .outfit button.active{box-shadow:none;background:#ffffff10}
+.outfit label{display:grid;place-items:center;cursor:pointer;width:42px;flex-shrink:0;border-radius:8px}
+.outfit input{margin:0;width:21px;height:21px;appearance:none;border:2px solid #879693;cursor:pointer;border-radius:6px;display:grid;place-items:center}
+.outfit input:checked,.outfit input:indeterminate{background:var(--green);border-color:var(--green)}
+.outfit input:checked:after{content:'';width:5px;height:10px;border:solid #13240c;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.outfit input:indeterminate:after{content:'';width:10px;height:2px;background:#13240c}
+#mergeHint{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;color:var(--green);font-size:14px}
+#mergeHint[hidden]{display:none}
+#mergeHint button{font-size:13px;padding:6px 10px}
+@media(max-width:760px){.outfit label{width:34px}#shirts .outfit button{gap:5px}#shirts small{font-size:11px}}
+/* The native window uses the same sRGB color as both pages. */
+:root { --bg:#111516; --control-height:40px; background:var(--bg) }
+header { margin:0 0 12px; flex-wrap:nowrap }
+header h1 { margin:0; text-align:left; font-size:30px }
+header button, .bar button, #format, nav button { height:var(--control-height); padding:0 16px; line-height:normal }
+#exportBtn { padding:0 20px }
+#format {
+  -webkit-appearance:none; appearance:none; width:150px; padding-right:36px;
+  background-image:linear-gradient(45deg,transparent 48%,currentColor 49% 64%,transparent 65%),linear-gradient(135deg,transparent 36%,currentColor 37% 52%,transparent 53%);
+  background-position:right 20px center,right 15px center;
+  background-size:6px 7px; background-repeat:no-repeat
+}
+#format:hover { background-color:#384243 }
+footer { background:var(--bg); border-top:1px solid var(--edge) }
+nav { position:sticky; top:0; z-index:3; background:var(--bg); isolation:isolate }
+nav::before { content:""; position:absolute; inset:-2px 0 0; background:var(--bg); z-index:-1; pointer-events:none }
+#shirts { grid-template-columns:repeat(auto-fit,minmax(216px,1fr)) }
+#shirts .outfit button { padding:4px; gap:10px }
+#shirts .outfit button span { overflow-wrap:anywhere; line-height:1.4 }
+#shirts img { flex:none; width:70px; height:100px; object-fit:cover; border-radius:8px }
+#shirts .outfit label { width:34px }
+.outfit { padding-right:3px }
+#portrait-preview {
+  position:fixed; z-index:10; pointer-events:none; object-fit:contain;
+  width:196px; height:280px; border-radius:12px; background:var(--card);
+  box-shadow:0 6px 28px #0009,0 0 0 1px #ffffff26
+}
+@media(max-width:1060px){
+  .bar { font-size:14px; gap:6px }
+  .bar button, #exportBtn { padding:0 12px }
+  #count { font-size:16px }
+  #duration { display:none }
+}
+</style></head>
+<body><main>
+<header><h1 id="title"></h1><button id="home" onclick="go('home')">返回主页</button></header>
+<p id="guide">点照片查看单组，<strong class="accent">勾选卡片右侧的方框可多选整组</strong>。中途换了衣服？把两套穿搭都勾上，再选「导出MP4」。</p>
+<div id="shirts"></div>
+<div id="mergeHint" hidden><span id="summary"></span><button id="combined">查看已选</button><button id="useMix">切换到「导出MP4」</button></div>
+<nav><button id="all">全部</button><button id="review">待确认</button><button id="picked">已选</button><button id="play">▶ 连播</button><button id="batch">选中本组</button><button id="only">只选这组</button><small id="desc"></small></nav>
+<div id="cards"></div>
+</main>
+<footer><div class="bar">
+<div class="flex"><b id="count"></b><small id="duration"></small><button id="tag">分组 / 排除</button><button id="clear">清空</button></div>
+<div class="flex">
+<select id="format" aria-label="导出方式">
+<option value="mix">导出MP4</option><option value="players">按人导出MP4</option></select>
+<button class="primary" id="exportBtn">导出视频 ↓</button></div>
+</div></footer>
+<dialog id="deck"><div class="flex"><b id="where"></b><button id="close">关闭　×</button></div>
+<video id="player" playsinline controls></video>
+<div class="flex"><button id="prev">← 上一球</button><button id="next">下一球 →</button><button id="rate">1×</button><button id="toggle" class="primary"></button><small id="status"></small></div></dialog>
+<script>
+const GAME=__DATA__
+function go(action,id='',args={}){window.webkit.messageHandlers.court.postMessage({action,id,...args})}
+const $=id=>document.getElementById(id)
+const {rows,names}=GAME
+const chosen=new Set()
+const selected=()=>rows.filter(r=>chosen.has(r.id))
+const byGroup=k=>rows.filter(r=>(r.check?'review':r.g)===k)
+const groupName=r=>r.check?'待确认':names[r.g]
+const label=r=>r.check?(names[r.g]?'可能是'+names[r.g]:'出手人被挡'):names[r.g]
+const stamp=t=>new Date(Math.round(t)*1000).toISOString().slice(11,19)
+const duration=n=>stamp(n*7).replace(/^00:/,'')
+let view='all',shown=[]
+try{
+  const saved=GAME.selected
+  rows.forEach(r=>{if(saved.includes(r.id))chosen.add(r.id)})
+}catch{}
+
+$('title').textContent=document.title=GAME.title
+$('all').textContent+=' '+rows.length
+$('review').textContent+=' '+byGroup('review').length
+for(const [g,name] of Object.entries(names).sort(([a],[b])=>byGroup(a)[0].t-byGroup(b)[0].t)){
+ const b=document.createElement('button')
+ b.id=g
+ const im=new Image(),txt=document.createElement('span')
+ im.alt='';im.src='封面/'+GAME.icons[g]+'.jpg'
+ txt.textContent=name;txt.append(document.createElement('small'))
+ b.append(im,txt)
+ const card=document.createElement('div'),box=document.createElement('input'),target=document.createElement('label')
+ card.className='outfit'
+ box.type='checkbox';box.id='group-'+g
+ box.setAttribute('aria-label','整组选取 '+name)
+ target.title='勾选整组，可同时选多套穿搭'
+ box.onchange=()=>setGroup(byGroup(g),box.checked)
+ b.onclick=()=>show(g)
+ target.append(box);card.append(b,target);$('shirts').append(card)
+}
+function setGroup(part,include){
+ for(const r of part)include?chosen.add(r.id):chosen.delete(r.id)
+ show(chosen.size?'picked':'all')
+}
+$('combined').onclick=()=>show('picked')
+$('useMix').onclick=()=>{$('format').value='mix';show('picked')}
+$('format').onchange=()=>update()
+for(const k of ['all','review','picked'])$(k).onclick=()=>show(k)
+function update(){
+ try{go('remember',GAME.id,{ids:[...chosen]})}catch{}
+ const total=chosen.size
+ $('count').textContent='已选 '+total+' 球　'+duration(total)
+ $('duration').textContent=total?'约 '+Math.ceil(sum(selected().map(r=>r.bytes))/1e6)+' MB':'每球 7 秒　前 5 秒 / 后 2 秒'
+ $('picked').textContent='已选 '+total
+ $('batch').hidden=view==='picked'
+ $('batch').textContent=shown.every(r=>chosen.has(r.id))?'移除本组':view==='all'?'选择全部':'选中本组'
+ $('only').hidden=!names[view]||!selected().some(r=>!shown.includes(r))
+ $('tag').disabled=!total;$('clear').disabled=!total
+ $('exportBtn').disabled=!total
+ const active=[]
+ for(const k in names){
+  const part=byGroup(k),n=part.filter(r=>chosen.has(r.id)).length
+  const box=$('group-'+k)
+  box.checked=n>0&&n===part.length
+  box.indeterminate=n>0&&n<part.length
+  box.disabled=!part.length
+  box.closest('.outfit').classList.toggle('included',n>0)
+  if(n)active.push(names[k])
+  const s=$(k).querySelector('small')
+  s.textContent=n?'已选 '+n+' / '+part.length+' 球':part.length+' 球'
+  s.classList.toggle('accent',n>0)
+ }
+ if(selected().some(r=>r.check))active.push('待确认')
+ $('mergeHint').hidden=active.length<2
+ $('combined').hidden=view==='picked'
+ $('useMix').hidden=$('format').value==='mix'
+ const groupText=active.length<=3?active.join(' ＋ '):active.length+' 组'
+ const action={mix:'按比赛时间合成 1 条视频',players:'每组单独导出'}[$('format').value]
+ $('summary').textContent=groupText+'　共 '+total+' 球，'+action
+ for(const a of document.querySelectorAll('article')){
+  const yes=chosen.has(+a.dataset.id)
+  a.classList.toggle('keep',yes)
+  const tick=a.querySelector('.tick')
+  tick.textContent=yes?'✓ 已选':'＋ 加入'
+  tick.setAttribute('aria-pressed',String(yes))
+ }
+}
+function toggle(id){
+ if(chosen.has(id))chosen.delete(id);else chosen.add(id)
+}
+function show(k){
+ view=k;shown=k==='all'?rows:k==='picked'?selected():byGroup(k)
+ document.querySelectorAll('button.active').forEach(b=>b.classList.remove('active'));$(k).classList.add('active')
+ $('play').disabled=!shown.length
+ $('desc').textContent=(names[k]||'')+'　'+shown.length+' 球　'+duration(shown.length)
+ $('cards').replaceChildren()
+ if(!shown.length)$('cards').textContent='还没有选球，请先点上方的穿搭。'
+ shown.forEach((r,i)=>{
+  const a=document.createElement('article')
+  a.dataset.id=r.id
+  a.innerHTML='<button class="thumb"><img loading="lazy" alt=""></button><div><b></b><span></span><button class="tick"></button></div>'
+  const thumb=a.querySelector('.thumb')
+  thumb.querySelector('img').src='封面/'+r.id+'.jpg'
+  thumb.setAttribute('aria-label','播放 '+stamp(r.t)+' '+label(r))
+  thumb.onclick=()=>openPlayer(i)
+  a.querySelector('b').textContent=stamp(r.t)
+  a.querySelector('span').textContent=label(r)
+  if(r.check)a.querySelector('span').style.color='#ffca7e'
+  a.querySelector('.tick').onclick=()=>{toggle(r.id);if(k==='picked')show(k);else update()}
+  $('cards').append(a)
+ })
+ update()
+}
+$('batch').onclick=()=>{
+ const remove=shown.every(r=>chosen.has(r.id))
+ shown.forEach(r=>remove?chosen.delete(r.id):chosen.add(r.id));update()
+}
+$('only').onclick=()=>{chosen.clear();shown.forEach(r=>chosen.add(r.id));update()}
+$('clear').onclick=()=>{if(confirm('清空当前选择？已导出的视频会保留。')){chosen.clear();show(view)}}
+const deck=$('deck'),player=$('player')
+let cursor=0,speed=1,seq=0
+function controls(){
+ $('toggle').textContent=chosen.has(shown[cursor].id)?'✓ 已选 · 移除':'＋ 加入集锦'
+ $('status').textContent='共选中 '+chosen.size+' 球'
+}
+function releasePlayer(){
+ player.pause();player.removeAttribute('src');player.load()
+}
+function move(i){
+ if(i<0||i>=shown.length)return
+ const token=++seq
+ cursor=i
+ const r=shown[i]
+ $('where').textContent=(i+1)+' / '+shown.length+'　'+stamp(r.t)+'　'+label(r)
+ $('prev').disabled=!i
+ $('next').disabled=i===shown.length-1
+ controls();releasePlayer()
+ try{
+
+  player.src='缓存/'+r.id+'.mp4'
+  player.defaultPlaybackRate=player.playbackRate=speed
+  player.play().catch(()=>{if(token===seq)$('status').textContent='点击播放键开始'})
+ }catch(e){$('status').textContent=e.message}
+}
+function openPlayer(i){deck.showModal();move(i)}
+$('play').onclick=()=>openPlayer(0)
+$('rate').onclick=()=>{speed=speed===1?1.5:speed===1.5?2:1;player.playbackRate=speed;$('rate').textContent=speed+'×'}
+$('prev').onclick=()=>move(cursor-1)
+$('next').onclick=()=>move(cursor+1)
+$('toggle').onclick=()=>{toggle(shown[cursor].id);controls();update()}
+$('close').onclick=()=>deck.close()
+deck.onclose=()=>{
+ seq++;releasePlayer()
+ if(view==='picked'&&shown.some(r=>!chosen.has(r.id)))show(view)
+ else update()
+}
+deck.onkeydown=e=>{
+ if(e.target===player)return
+ if(e.key==='ArrowRight')move(cursor+1)
+ if(e.key==='ArrowLeft')move(cursor-1)
+}
+player.onended=()=>{if(cursor+1<shown.length)move(cursor+1);else $('status').textContent='连播结束 · 已选 '+chosen.size+' 球'}
+
+$('tag').onclick=()=>go('tag',GAME.id,{ids:[...chosen]})
+$('exportBtn').onclick=()=>go('export',GAME.id,{ids:selected().map(r=>r.id),format:$('format').value})
+const sum = a=>a.reduce((n,k)=>n+k,0)
+if(!Object.keys(names).length)$('guide').textContent='勾选同一穿搭的进球，点下方「分组 / 排除」即可调整分组。'
+show(chosen.size?'picked':'all')
+const preview=document.createElement('img')
+preview.id='portrait-preview'
+preview.alt=''
+preview.hidden=true
+document.body.append(preview)
+let hover
+function hidePreview(){
+ clearTimeout(hover)
+ preview.hidden=true
+}
+for(const img of document.querySelectorAll('#shirts img')){
+ img.addEventListener('mouseenter',()=>{
+  hidePreview()
+  hover=setTimeout(()=>{
+   const box=img.getBoundingClientRect()
+   preview.src=img.src
+   preview.style.left=(box.right+212<=innerWidth ? box.right+10 : box.left-206)+'px'
+   preview.style.top=Math.max(10,Math.min(innerHeight-290,box.top+box.height/2-140))+'px'
+   preview.hidden=false
+  },220)
+ })
+ img.addEventListener('mouseleave',hidePreview)
+ img.addEventListener('mousedown',hidePreview)
+}
+addEventListener('scroll',hidePreview,{passive:true})
+addEventListener('resize',hidePreview)
+addEventListener('blur',hidePreview)
+addEventListener('keydown',hidePreview)
+
+</script></body></html>

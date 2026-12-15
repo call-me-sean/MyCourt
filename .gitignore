@@ -1,0 +1,27 @@
+# Only project sources belong in Git. Keep all local libraries and media private.
+/*
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/setup.sh
+!/.agents/
+!/mac/
+!/tests/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/court-highlights/
+/.agents/skills/court-highlights/*
+!/.agents/skills/court-highlights/SKILL.md
+/mac/*
+!/mac/*.py
+!/mac/*.swift
+!/mac/*.html
+!/mac/build.sh
+!/mac/Court.icns
+!/mac/MyCourt.svg
+/tests/*
+!/tests/*.py
+.DS_Store
+__pycache__/
+*.py[cod]
