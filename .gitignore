@@ -7,6 +7,10 @@
 !/.agents/
 !/mac/
 !/tests/
+!/screenshots/
+/screenshots/*
+!/screenshots/home.png
+!/screenshots/editor.png
 /.agents/*
 !/.agents/skills/
 /.agents/skills/*
