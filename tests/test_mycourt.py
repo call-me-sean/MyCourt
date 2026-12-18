@@ -67,6 +67,56 @@ class MyCourtTests(unittest.TestCase):
         self.src = self.base / "2026-01-01 测试.mp4"
         fixture(self.src)
 
+    def test_personal_highlights(self):
+        def run(*args):
+            with patch.object(sys, "argv", ["vision.py", *map(str, args)]):
+                vision.main()
+
+        run("start", "--personal", "--video", self.src)
+        (p,) = court.ROOT.iterdir()
+        key = p.name
+        w = p / "视觉复核"
+        self.assertFalse((w / "概览.json").exists())
+        with self.assertRaises(ValueError):
+            run("overview", key)
+        with self.assertRaises(ValueError):
+            run("target-confirm", key)
+        # A manual rectangle can be selected even when automatic detection finds nothing.
+        run("target-pick", key, 2, .2, .2, .2, .5)
+        run("target-undo", key)
+        run("target-pick", key, 3, .4, .2, .2, .5)
+        run("target-confirm", key)
+        target = court.read(w / "目标球员.json")
+        self.assertTrue(target["ready"])
+        self.assertEqual(len(target["references"]), 1)
+        self.assertTrue((w / target["references"][0]["file"]).is_file())
+        with self.assertRaises(ValueError):
+            run("target-undo", key)
+        run("overview", key)
+        court.put(w / "全场.json", {"task": key, "note": "test", "views": [[0, 960, 400]], "play": [[0.2, 9.8]]})
+        run("scan", key, "--cpu")
+        candidates = court.read(w / "候选.json")
+        shots = candidates["shots"]
+        self.assertGreaterEqual(len(shots), 2)
+        my_shot = min(shots, key=lambda r: abs(r["t"] - 4))["id"]
+        run("screen", key)
+        self.assertFalse((w / "逐球").exists())
+        run("sheets", key, "--lo", my_shot, "--hi", my_shot)
+        run("gaps", key)
+        court.put(w / "区间结论.json", {"task": key, "notes": {str(r["id"]): "test" for r in candidates["gaps"]}})
+        court.put(w / "穿搭.json", {"A": "我的进球"})
+        court.put(w / "结论-001.json", {"task": key, "shots": [[r["id"], "A" if r["id"] == my_shot else "!"] for r in shots]})
+        run("check", key)
+        # A personal task also validates when the selected player made no baskets.
+        decisions = w / "结论-001.json"
+        saved = court.read(decisions)
+        court.put(decisions, {"task": key, "shots": [[r["id"], "!"] for r in shots]})
+        run("check", key)
+        court.put(decisions, saved)
+        run("publish", key)
+        self.assertEqual(len(court.read(p / "task.json")["rows"]), 1)
+        self.assertEqual(len(list((p / "缓存").glob("*.mp4"))), 1)
+
     def test_workflow(self):
         def run(*args):
             with patch.object(sys, "argv", ["vision.py", *map(str, args)]):

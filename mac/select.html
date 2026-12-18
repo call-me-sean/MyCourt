@@ -124,7 +124,7 @@ for(const [g,name] of Object.entries(names).sort(([a],[b])=>byGroup(a)[0].t-byGr
  const b=document.createElement('button')
  b.id=g
  const im=new Image(),txt=document.createElement('span')
- im.alt='';im.src='封面/'+GAME.icons[g]+'.jpg'
+ im.alt='';im.src=g==='A'&&GAME.targetPortrait?'data:image/jpeg;base64,'+GAME.targetPortrait:'封面/'+GAME.icons[g]+'.jpg'
  txt.textContent=name;txt.append(document.createElement('small'))
  b.append(im,txt)
  const card=document.createElement('div'),box=document.createElement('input'),target=document.createElement('label')

@@ -6,6 +6,7 @@ import fcntl
 import hashlib
 import json
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -13,6 +14,7 @@ import court
 import cv2
 import numpy as np
 import review
+import target
 from vision_scan import plan_for, propose, require, rim, signals
 
 read, put = court.read, court.put
@@ -148,13 +150,17 @@ def detail(w, d, args):
 def sheets(w, d, m, args):
     src = court.source(d)
     isgap = args.op == "gaps"
-    out = w / ("区间" if isgap else "逐球")
+    screening = args.op == "screen"
+    require(not screening or d.get("personal"), "仅个人集锦支持出手人筛选")
+    out = w / ("区间" if isgap else "出手筛选" if screening else "逐球")
     out.mkdir(exist_ok=True)
     records = [r for r in m["gaps" if isgap else "shots"] if args.lo <= r["id"] <= args.hi]
 
     def render(r):
         if isgap:
             return interval(src, r["start"], r["end"], out / f"{r['id']:04d}.jpg")
+        if screening:
+            return target.shooter(src, d["duration"], r, out)
         review.evidence(src, d["duration"], r, out)
 
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
@@ -165,8 +171,17 @@ def sheets(w, d, m, args):
 
 
 def validate(p, w, d, m):
+    other = set()
+    if d.get("personal"):
+        target.ready(p, w, d)
+        for f in w.glob("结论-*.json"):
+            other.update(k for k, g in read(f)["shots"] if g == "!")
     for kind, folder in [("gaps", "区间"), ("shots", "逐球")]:
-        missing = [r["id"] for r in m[kind] if not (w / folder / f"{r['id']:04d}.jpg").is_file()]
+        missing = []
+        for r in m[kind]:
+            evidence_folder = "出手筛选" if kind == "shots" and r["id"] in other else folder
+            if not (w / evidence_folder / f"{r['id']:04d}.jpg").is_file():
+                missing.append(r["id"])
         require(not missing, f"{folder}图缺失 {missing[:15]}")
     if m["gaps"]:
         require((w / "区间结论.json").is_file(), "模型尚未提交区间结论.json")
@@ -199,6 +214,10 @@ def run(args):
             src = Path(args.video).expanduser()
         p = court.new(src)
         args.task = p.name
+        if args.personal:
+            data = read(p / "task.json")
+            data["personal"] = True
+            put(p / "task.json", data)
         if old:
             times = {r["t"] for r in old["rows"] if not r.get("excluded")}
             put(p / "视觉复核/旧时间.json", sorted(times))
@@ -215,10 +234,23 @@ def run(args):
             raise ValueError("此场已有操作正在执行")
         d = read(p / "task.json")
         court.source(d)
-        if d["rows"]:
+        if d["rows"] or (d.get("personal") and d.get("reviewed")):
             require(args.op == "status", "已有结果，禁止重复发布。如缓存中断请使用 App 重建片段")
             print(d["stage"], len(d["rows"]), "个片段")
             return
+        if args.op == "start" and d.get("personal"):
+            stage(p, "等待用户选择目标球员")
+            return
+        if args.op == "target-frame":
+            print(json.dumps(target.frame(p, w, d, args.time)))
+            return
+        if args.op in ("target-pick", "target-undo", "target-confirm"):
+            target.select(p, w, d, args)
+            return
+        if args.op == "status" and d.get("personal") and not target.state(p, w, d)["ready"]:
+            print("请在 MyCourt App 选人并确认后再继续")
+            return
+        target.ready(p, w, d)
         if args.op in ("start", "overview"):
             return overview(p, w, d)
         if args.op == "detail":
@@ -231,13 +263,18 @@ def run(args):
         m = manifest(p, w, d)
         if args.op == "status":
             return summary(m, w)
-        if args.op in ("sheets", "gaps"):
+        if args.op in ("sheets", "gaps", "screen"):
             return sheets(w, d, m, args)
         if args.op == "add":
             return add(p, w, d, m, args.seconds)
         result = validate(p, w, d, m)
         if args.op == "publish":
             put(w / "提交.json", result)
+            if not result["shots"] and d.get("personal"):
+                d.update(reviewed=True, completed=time.time(), stage="无可选进球")
+                put(p / "task.json", d)
+                stage(p, "未找到目标球员的进球")
+                return
             court.accept(p, result)
             rows = read(p / "task.json")["rows"]
             require(
@@ -251,10 +288,12 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser()
     subs = parser.add_subparsers(dest="op", required=True)
-    g = subs.add_parser("start").add_mutually_exclusive_group(required=True)
+    start = subs.add_parser("start")
+    start.add_argument("--personal", action="store_true")
+    g = start.add_mutually_exclusive_group(required=True)
     g.add_argument("--video")
     g.add_argument("--source")
-    for op in ["overview", "detail", "scan", "status", "sheets", "gaps", "add", "check", "publish"]:
+    for op in ["overview", "detail", "scan", "status", "sheets", "gaps", "screen", "add", "check", "publish", "target-frame", "target-pick", "target-undo", "target-confirm"]:
         c = subs.add_parser(op)
         c.add_argument("task")
         if op == "scan":
@@ -262,9 +301,13 @@ def main():
         if op == "detail":
             c.add_argument("start", type=float)
             c.add_argument("end", type=float)
-        if op in ("gaps", "sheets"):
+        if op in ("gaps", "sheets", "screen"):
             c.add_argument("--lo", type=int, default=1)
             c.add_argument("--hi", type=int, default=10**7)
+        if op in ("target-frame", "target-pick"):
+            c.add_argument("time", type=float)
+        if op == "target-pick":
+            c.add_argument("box", type=float, nargs=4)
         if op == "add":
             c.add_argument("seconds", type=float, nargs="+")
     run(parser.parse_args())

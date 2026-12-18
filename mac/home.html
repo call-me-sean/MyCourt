@@ -48,8 +48,8 @@ button:focus-visible,select:focus-visible{outline:2px solid #cbfa81;outline-offs
 @media(max-width:995px){body{width:96%}section{gap:16px}button,select{font-size:14px;padding:9px}.task-meta{column-gap:12px}}
 @media(max-width:760px){section{flex-direction:column}.cover{flex-basis:auto}}
 </style>
-<header><h1>我的球局</h1><button onclick="go('root')">任务文件夹</button></header>
-<p class="muted">用 Codex 的 court-highlights 处理录像，完成后点「刷新」查看进球。</p>
+<header><h1>我的球局</h1><div class="row"><button class="main" onclick="go('personal-new')">＋ 新建个人集锦</button><button onclick="go('root')">任务文件夹</button></div></header>
+<p class="muted">新建个人集锦，点击画面选择球员，再交给 Codex 识别。完成后刷新查看进球。</p>
 <div id="stats" class="stats"></div>
 <nav><div class="tabs"><button id="games" onclick="view(false)">全部任务</button><button id="archive" onclick="view(true)">剪辑日志</button><button onclick="go(showLogs?'refresh-logs':'refresh')" style="font-size:13px">刷新</button></div><input id="query" type="search" placeholder="搜索场次或日期" oninput="list(this.value)"></nav>
 <div id="guide" hidden><div class="row"><b id="logcount"></b><span class="space"></span><button onclick="go('logs-root')">打开日志文件夹</button></div>
@@ -143,6 +143,8 @@ function list(query=''){
    part('.actions').append(b)
    return b
   }
+  if(m.targetEditable)button('选择目标球员','personal-select',true)
+  if(m.targetReady)button('复制 Codex 指令','personal-copy',true)
   const open=button('查看进球','open',true)
   open.disabled=!m.canOpen
   button('查看文件','folder')

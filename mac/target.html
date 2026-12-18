@@ -1,0 +1,30 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>选择目标球员</title>
+<style>
+*{box-sizing:border-box}html{background:#111516;color:#f5f6ed;font:15px -apple-system,BlinkMacSystemFont,sans-serif;color-scheme:dark}body{width:92%;max-width:1240px;margin:24px auto}header,.row{display:flex;align-items:center;gap:12px}header{justify-content:space-between}h1{font-size:29px;margin:0}h2{font-size:18px;margin:0 0 12px}p{color:#a5b2b1;line-height:1.6;margin:9px 0 18px}button{font:inherit;color:inherit;background:#2c3536;border:0;padding:10px 15px;border-radius:9px;cursor:pointer}button:hover{background:#414d4d}button:disabled{opacity:.45;cursor:default}.main{background:#cbfa81;color:#17240e;font-weight:600}.main:hover{background:#e2ffb5}.layout{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:20px}.stage{position:relative;aspect-ratio:16/9;background:#192021;overflow:hidden;border-radius:12px;touch-action:none;cursor:crosshair;user-select:none}.stage>img{display:block;width:100%;height:100%;pointer-events:none}.box{position:absolute;border:2px solid #cbfa81;background:#cbfa8118;border-radius:2px;padding:0;cursor:pointer}.box:hover,.box:focus-visible{background:#cbfa8155;outline:2px solid white;z-index:1}.draw{position:absolute;border:2px dashed #fff;background:#cbfa8125;pointer-events:none;display:none}.seek{margin-top:14px;gap:8px}.seek input{min-width:100px;flex:1;accent-color:#cbfa81}.mono{font-variant-numeric:tabular-nums;white-space:nowrap;color:#dbe4e1}.side{background:#1d2425;border-radius:12px;padding:16px}.refs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0}.refs img{width:100%;height:125px;object-fit:contain;background:#111516;border-radius:6px}.side button{width:100%;margin-top:8px}.hint{font-size:13px;color:#a5b2b1}.status{color:#cbfa81;font-size:14px}
+</style>
+<header><button onclick="go('home')">‹ 我的球局</button><h1>选择目标球员</h1><span class="status" id="count"></span></header>
+<p>点击画面中的绿色人物框，或拖动鼠标手动框选自己。换个角度再选一张，可帮助 Codex 更准确地识别。</p>
+<div class="layout"><main><div id="stage" class="stage"><img id="frame" alt="原片画面"><div id="draw" class="draw"></div></div>
+<div class="row seek"><button id="prev">−10 秒</button><input id="seek" type="range" min="0" step="0.5" aria-label="录像位置"><button id="next">+10 秒</button><span class="mono" id="time"></span></div><p class="hint">拖动进度条切换到更清晰的画面。多人框重叠时，按住 Shift 拖动可手动框选完整身体。</p></main>
+<aside class="side"><h2>我的参考图片</h2><span class="hint">最多 8 张同一球员的照片。</span><div id="refs" class="refs"></div><button id="undo" onclick="go('target-undo')">撤销最后一张</button><button id="confirm" class="main" onclick="go('target-confirm')">确认并复制 Codex 指令</button></aside></div>
+<script>
+const data=__DATA__,el=id=>document.getElementById(id),stage=el('stage')
+function go(action,args={}){window.webkit.messageHandlers.court.postMessage({action,id:data.id,...args})}
+function time(n){const s=Math.floor(n);return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':')}
+function seek(n){go('seek',{time:Math.max(0,Math.min(data.duration-.2,n))})}
+function pos(node,b){['left','top','width','height'].forEach((k,i)=>node.style[k]=(b[i]*100)+'%')}
+function pick(box){if(data.references.length<8&&!data.ready)go('target-pick',{box})}
+el('frame').src='data:image/jpeg;base64,'+data.image
+for(const b of data.boxes){const node=document.createElement('button');node.className='box';node.setAttribute('aria-label','选择此球员');pos(node,b);node.onclick=()=>pick(b);stage.append(node)}
+let start=null,draw=el('draw')
+function point(e){const b=stage.getBoundingClientRect();return [Math.max(0,Math.min(1,(e.clientX-b.left)/b.width)),Math.max(0,Math.min(1,(e.clientY-b.top)/b.height))]}
+function rect(a,b){return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1])]}
+stage.onpointerdown=e=>{if(e.target.closest('.box')&&!e.shiftKey)return;start=point(e);stage.setPointerCapture(e.pointerId);draw.style.display='block';pos(draw,[...start,0,0])}
+stage.onpointermove=e=>{if(start)pos(draw,rect(start,point(e)))}
+stage.onpointerup=e=>{if(!start)return;const box=rect(start,point(e));start=null;draw.style.display='none';if(box[2]>=.01&&box[3]>=.025)pick(box)}
+stage.onpointercancel=()=>{start=null;draw.style.display='none'}
+for(const ref of data.references){const img=document.createElement('img');img.src='data:image/jpeg;base64,'+ref.image;img.alt='参考球员 '+time(ref.time);el('refs').append(img)}
+el('count').textContent='已选择 '+data.references.length+' / 8 张';el('undo').disabled=!data.references.length||data.ready;el('confirm').disabled=!data.references.length||data.ready;
+el('seek').max=data.duration-.2;el('seek').value=data.time;el('time').textContent=time(data.time)+' / '+time(data.duration);el('seek').oninput=e=>el('time').textContent=time(+e.target.value)+' / '+time(data.duration);el('seek').onchange=e=>seek(+e.target.value);el('prev').onclick=()=>seek(data.time-10);el('next').onclick=()=>seek(data.time+10)
+</script></html>

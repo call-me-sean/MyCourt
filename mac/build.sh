@@ -27,7 +27,7 @@ cat > "$app/Info.plist" <<PLIST
 <key>NSMoviesFolderUsageDescription</key><string>读取所选球局原片，导出本机集锦。</string>
 </dict></plist>
 PLIST
-cp mac/{home.html,select.html,Court.icns} "$res/"
+cp mac/{home.html,select.html,target.html,Court.icns} "$res/"
 swiftc -swift-version 5 -target "$(uname -m)-apple-macos14.0" \
   -module-cache-path "$stage/modules" mac/main.swift -o "$app/MacOS/Court"
 swiftc -swift-version 5 -target "$(uname -m)-apple-macos14.0" -parse-as-library \

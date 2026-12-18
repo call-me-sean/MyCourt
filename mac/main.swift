@@ -92,6 +92,14 @@ func prepare(_ p: URL, _ data: Obj) -> Obj {
       icons[g] = String(k)
     }
   }
+  if data["personal"] as? Bool == true, labels["A"] == "我的进球",
+    let references = p.sub("视觉复核/目标球员.json").obj?["references"] as? [Obj],
+    let first = references.first?["file"] as? String,
+    first.range(of: "^目标-[0-9]{2}\\.jpg$", options: .regularExpression) != nil,
+    let image = try? Data(contentsOf: p.sub("视觉复核/" + first))
+  {
+    d["targetPortrait"] = image.base64EncodedString()
+  }
   d["rows"] = rows
   d["names"] = labels
   d["icons"] = icons
@@ -131,7 +139,7 @@ func summary(_ p: URL) -> Obj? {
   m["groups"] = groups.count
   m["check"] = rows.filter { $0["check"] as? Bool == true }.count
   let work = p.sub("视觉复核")
-  let pending = rows.isEmpty && (raw["rows"] as? [Obj] ?? []).isEmpty
+  let pending = rows.isEmpty && (raw["rows"] as? [Obj] ?? []).isEmpty && raw["reviewed"] as? Bool != true
   let rendering = !ready && !rows.isEmpty && publishing(p)
   m["image"] = image
   m["sourceSize"] = d["size"] ?? 0
@@ -139,7 +147,14 @@ func summary(_ p: URL) -> Obj? {
   m["ready"] = ready
   m["state"] = ready ? "已完成" : rows.isEmpty ? "无可选进球" : "待重建"
   if pending {
+    if raw["personal"] as? Bool == true {
+      m["personal"] = true
+      m["targetReady"] = work.sub("目标球员.json").obj?["ready"] as? Bool == true
+      m["targetEditable"] = m["targetReady"] as? Bool != true && !work.sub("候选.json").exists
+    }
     m["state"] = work.sub("候选.json").exists ? "进球复核中" : work.sub("概览.json").exists ? "识别中" : "等待识别"
+    if m["targetEditable"] as? Bool == true { m["state"] = "等待选人" }
+    if m["targetReady"] as? Bool == true && !work.sub("概览.json").exists { m["state"] = "等待 Codex 处理" }
     if let photo = try? Data(contentsOf: work.sub("场次-01.jpg")) {
       m["image"] = photo.base64EncodedString()
       m["overview"] = true
@@ -176,6 +191,8 @@ class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUID
   var window: NSWindow!
   var web: WKWebView!
   var current = ""
+  var targetID = ""
+  var targetTime: Double = 0
   var busy = false
   var timer: Timer?
   var allowed: URL?
@@ -306,6 +323,7 @@ class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUID
   }
   func home(_ showLogs: Bool = false) {
     current = ""
+    targetID = ""
     allowed = nil
     let list = library.files.compactMap { job($0.lastPathComponent) }.compactMap(summary).sorted {
       ($0["created"] as? Double ?? 0) > ($1["created"] as? Double ?? 0)
@@ -332,7 +350,7 @@ class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUID
     panel.canChooseDirectories = false
     return panel.runModal() == .OK ? panel.url : nil
   }
-  func run(_ args: [String], _ p: URL?, _ then: @escaping (String) -> Void) {
+  func run(_ args: [String], _ p: URL?, script: String = "court.py", _ then: @escaping (String) -> Void) {
     busy = true
     progress.stringValue = "正在准备…"
     veil.isHidden = false
@@ -348,7 +366,7 @@ class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUID
       let proc = Process()
       let pipe = Pipe()
       proc.executableURL = project.sub(".venv/bin/python")
-      proc.arguments = ["-u", project.sub("mac/court.py").path] + args
+      proc.arguments = ["-u", project.sub("mac/" + script).path] + args
       proc.currentDirectoryURL = project
       var env = ProcessInfo.processInfo.environment
       env["COURT_PROJECT"] = project.path
@@ -377,10 +395,42 @@ class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUID
         if success {
           then(result)
         } else {
-          if self.current.isEmpty { self.home() }
+          if self.current.isEmpty && self.targetID.isEmpty { self.home() }
           self.notice("操作未完成", String(result.suffix(480)))
         }
       }
+    }
+  }
+  func copyPersonalPrompt(_ id: String) {
+    let prompt = "请使用 $court-highlights 继续个人集锦任务「\(id)」，按已选目标球员的参考图片，仅保留我的比赛进球。"
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(prompt, forType: .string)
+    notice("已复制 Codex 指令", "在 Codex 中打开 MyCourt 项目，粘贴指令开始识别。\n\n" + prompt)
+  }
+  func personalFrame(_ p: URL, _ time: Double) {
+    let id = p.lastPathComponent
+    run(["target-frame", id, String(time)], nil, script: "vision.py") { output in
+      guard let line = output.split(separator: "\n").last,
+        let payload = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? Obj
+      else { self.notice("无法读取选人画面"); return }
+      self.targetID = id
+      self.targetTime = time
+      self.current = ""
+      self.allowed = nil
+      var data = payload
+      data["id"] = id
+      self.web.loadHTMLString(self.template("target", data), baseURL: nil)
+    }
+  }
+  func newPersonal() {
+    guard let src = choose([.movie]) else { return }
+    run(["start", "--personal", "--video", src.path], nil, script: "vision.py") { output in
+      guard let line = output.split(separator: "\n").first(where: { $0.hasPrefix("TASK ") }),
+        let id = line.split(separator: " ").dropFirst().first,
+        let p = job(String(id))
+      else { self.notice("找不到新任务"); return }
+      let duration = p.sub("task.json").obj?["duration"] as? Double ?? 7
+      self.personalFrame(p, min(2, duration / 3))
     }
   }
   func reveal(_ url: URL) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
@@ -528,6 +578,20 @@ class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUID
       home()
       return
     }
+    if !targetID.isEmpty {
+      guard id == targetID, let p = job(id) else { return }
+      if act == "seek", let time = m["time"] as? Double { personalFrame(p, time); return }
+      var args = [act, id]
+      if act == "target-pick" {
+        guard let box = m["box"] as? [Double], box.count == 4 else { return }
+        args += [String(targetTime)] + box.map { String($0) }
+      } else if act != "target-undo" && act != "target-confirm" { return }
+      run(args, nil, script: "vision.py") { _ in
+        if act == "target-confirm" { self.home(); self.copyPersonalPrompt(id) }
+        else { self.personalFrame(p, self.targetTime) }
+      }
+      return
+    }
     if !current.isEmpty {
       guard id == current, let p = job(id), let ids = m["ids"] as? [Int] else { return }
       if act == "remember" {
@@ -546,6 +610,7 @@ class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUID
       if act == "tag" { tag(p, ids) }
       return
     }
+    if act == "personal-new" { newPersonal(); return }
     if act == "root" {
       NSWorkspace.shared.open(library)
       return
@@ -568,6 +633,8 @@ class Controller: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKUID
     }
     guard let p = job(id) else { return }
     switch act {
+    case "personal-select": personalFrame(p, 2)
+    case "personal-copy": copyPersonalPrompt(id)
     case "source":
       if let path = p.sub("task.json").obj?["src"] as? String { reveal(URL(fileURLWithPath: path)) }
     case "relink":

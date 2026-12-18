@@ -120,6 +120,10 @@ def validate(p, w, d):
         "穿搭编号或名称不合法",
     )
     require(len(groups) == len(set(groups.values())), "穿搭名重复")
+    personal = d.get("personal", False)
+    if personal:
+        require(set(groups) <= {"A"}, "个人集锦只允许目标球员 A 分组")
+    excluded = ["-"] + (["!"] if personal else [])
     todo = {r["id"]: r for r in m["shots"]}
     seen = {}
     for label in sorted(w.glob("结论-*.json")):
@@ -127,11 +131,11 @@ def validate(p, w, d):
         require(batch["task"] == p.name, "其他场次的结论 " + label.name)
         for k, g in batch["shots"]:
             require(type(k) is int and k in todo and k not in seen, "重复或无效编号 " + str(k))
-            require(g in groups or g in ["?", "-"], "未知组别 " + str(g))
+            require(g in groups or g in ["?"] + excluded, "未知组别 " + str(g))
             seen[k] = g
     require(seen.keys() == todo.keys(), "尚未完成 " + str(sorted(todo.keys() - seen.keys())))
-    rows = [{"id": k, "t": todo[k]["t"], "group": g} for k, g in seen.items() if g != "-"]
-    require(rows, "没有保留项，不生成空任务")
+    rows = [{"id": k, "t": todo[k]["t"], "group": g} for k, g in seen.items() if g not in excluded]
+    require(rows or personal, "没有保留项，不生成空任务")
     result = {
         "task": p.name,
         "groups": {k: n for k, n in groups.items() if k in seen.values()},
